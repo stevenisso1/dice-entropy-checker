@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Dice Roll Grid</title>
+<style>
+  :root{
+    --bg:#0a0e0c; --panel:#121815; --line:#22302a;
+    --text:#d8e6de; --dim:#6d8579;
+    --good:#4fd68c; --warn:#e8b84b; --bad:#e8574b;
+    --mono: 'SF Mono','Consolas','Menlo',monospace;
+  }
+  *{box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:var(--mono);margin:0;padding:20px 12px 60px;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:100%;margin:0 auto;}
+  h1{font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin:0 0 4px;font-weight:600;}
+  .sub{color:var(--dim);font-size:11px;margin-bottom:18px;line-height:1.6;}
+  .die-select{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;}
+  .die-tab{
+    background:var(--panel);border:1px solid var(--line);color:var(--dim);
+    font-family:var(--mono);font-size:11px;padding:6px 10px;border-radius:3px;cursor:pointer;
+  }
+  .die-tab.active{border-color:var(--good);color:var(--good);}
+  .add-die-tab{border-style:dashed;}
+  .grid-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:3px;background:var(--panel);}
+  .round-block{margin-bottom:12px;}
+  .round-block-label{
+    font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;
+    margin-bottom:4px;padding-left:2px;
+  }
+  .round-block-label.current{color:var(--good);}
+  table{border-collapse:collapse;}
+  td, th{width:26px;height:26px;text-align:center;font-size:10px;padding:0;border:1px solid var(--line);}
+  th{color:var(--dim);position:sticky;left:0;background:var(--panel);z-index:1;font-weight:400;}
+  .col-idx{color:var(--dim);font-size:8px;}
+  .cell{cursor:pointer;color:var(--dim);user-select:none;}
+  .cell.marked{background:rgba(79,214,140,.18);color:var(--good);font-weight:700;}
+  .col-idx.band-green{background:rgba(79,214,140,.35);color:#0a0e0c;font-weight:700;}
+  .col-idx.band-yellow{background:rgba(224,214,80,.4);color:#0a0e0c;font-weight:700;}
+  .col-idx.band-orange{background:rgba(232,150,60,.45);color:#0a0e0c;font-weight:700;}
+  .col-idx.band-red{background:rgba(232,87,75,.5);color:#0a0e0c;font-weight:700;}
+  .legend{display:flex;gap:10px;margin-top:10px;font-size:9px;color:var(--dim);flex-wrap:wrap;}
+  .legend span{display:flex;align-items:center;gap:4px;}
+  .legend i{width:9px;height:9px;border-radius:2px;display:inline-block;}
+  .round-end{border-right:2px solid var(--dim) !important;}
+  .rounds-table{margin-top:14px;}
+  .rounds-table .stat-row span:first-child{color:var(--text);}
+  .stats{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:14px;}
+  .stat-row{display:flex;justify-content:space-between;font-size:11px;padding:4px 0;border-bottom:1px solid var(--line);}
+  .stat-row:last-child{border-bottom:none;}
+  .stat-label{color:var(--dim);}
+  .status-line{margin-top:12px;padding:10px;border-radius:2px;font-size:11px;text-align:center;text-transform:uppercase;font-weight:700;letter-spacing:.03em;}
+  .status-good{background:rgba(79,214,140,.1);color:var(--good);border:1px solid rgba(79,214,140,.3);}
+  .status-warn{background:rgba(232,184,75,.1);color:var(--warn);border:1px solid rgba(232,184,75,.3);}
+  .status-bad{background:rgba(232,87,75,.1);color:var(--bad);border:1px solid rgba(232,87,75,.3);}
+  .status-empty{background:rgba(109,133,121,.08);color:var(--dim);border:1px solid var(--line);}
+  .seq-box{margin-top:14px;background:#0d1310;border:1px solid var(--line);border-radius:3px;padding:10px;font-size:11px;line-height:1.6;word-break:break-all;color:var(--text);min-height:20px;}
+  .seq-label{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;}
+  .controls{display:flex;gap:8px;margin-top:14px;}
+  button.action{
+    flex:1;background:none;border:1px solid var(--line);color:var(--dim);
+    font-family:var(--mono);font-size:11px;padding:9px;border-radius:3px;cursor:pointer;
+  }
+  button.action:hover{border-color:var(--good);color:var(--good);}
+  .footer-note{font-size:10px;color:var(--dim);margin-top:18px;line-height:1.7;}
+  .instructions{
+    background:var(--panel);border:1px solid var(--line);border-radius:3px;
+    padding:14px 16px;margin-bottom:18px;
+  }
+  .instr-title{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--good);font-weight:700;margin-bottom:8px;}
+  .instr-list{margin:0;padding-left:18px;font-size:11.5px;line-height:1.8;color:var(--text);}
+  .instr-list li{margin-bottom:6px;}
+  .instr-p{font-size:11.5px;line-height:1.7;color:var(--text);margin:0 0 8px;}
+  .instr-toggle{
+    background:none;border:1px solid var(--line);color:var(--dim);
+    font-family:var(--mono);font-size:10px;padding:6px 10px;border-radius:3px;
+    cursor:pointer;margin-bottom:14px;
+  }
+  .instr-toggle:hover{border-color:var(--good);color:var(--good);}
+  .instructions.collapsed{display:none;}
+  .example-table{
+    width:100%;border-collapse:collapse;margin:10px 0 14px;font-size:10.5px;
+  }
+  .example-table th, .example-table td{
+    border:1px solid var(--line);padding:5px 6px;text-align:center;
+  }
+  .example-table th{color:var(--dim);font-weight:600;}
+  .example-table td:first-child{text-align:left;color:var(--text);}
+  .example-table tr.ex-bad td{background:rgba(232,184,75,.08);}
+  .example-table tr.ex-bad td:last-child{color:var(--warn);font-weight:700;}
+  .example-table tr.ex-good td{background:rgba(79,214,140,.08);}
+  .example-table tr.ex-good td:last-child{color:var(--good);font-weight:700;}
+  .example-table tr.ex-bad2 td{background:rgba(232,87,75,.08);}
+  .example-table tr.ex-bad2 td:last-child{color:var(--bad);font-weight:700;}
+  .demo-strip{display:flex;flex-wrap:wrap;gap:1px;margin:6px 0 4px;border:1px solid var(--line);padding:4px;border-radius:2px;background:#0d1310;}
+  .demo-cell{width:8px;height:14px;display:inline-block;}
+  .demo-green{background:rgba(79,214,140,.65);}
+  .demo-yellow{background:rgba(224,214,80,.7);}
+  .demo-orange{background:rgba(232,150,60,.75);}
+  .demo-red{background:rgba(232,87,75,.8);}
+  .demo-caption{font-size:9.5px;color:var(--dim);margin-bottom:10px;}
+  .col-idx.next-expected{
+    outline:2px solid #4fa8d6;
+    outline-offset:-1px;
+    box-shadow:0 0 6px rgba(79,168,214,.6);
+  }
+  .cell.next-expected{
+    background:rgba(79,168,214,.15);
+    outline:1px solid rgba(79,168,214,.5);
+    outline-offset:-1px;
+  }
+  .cell.locked{
+    cursor:not-allowed;
+    opacity:.35;
+  }
+  .blocked-msg{
+    position:fixed;
+    bottom:20px;
+    left:50%;
+    transform:translateX(-50%);
+    background:#2a1414;
+    border:1px solid var(--bad);
+    color:var(--bad);
+    font-family:var(--mono);
+    font-size:11px;
+    padding:10px 16px;
+    border-radius:4px;
+    opacity:0;
+    transition:opacity .2s;
+    pointer-events:none;
+    z-index:50;
+    white-space:nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="blocked-msg" id="blocked-msg"></div>
+<div class="wrap">
+  <h1>Dice Roll Grid</h1>
+  <div class="sub">Click a cell to mark a roll. Column = roll number in order, row = face rolled. One mark per column (clicking another cell in the same column moves the mark).</div>
+
+  <button class="instr-toggle" id="toggle-instr">Hide instructions</button>
+  <button class="instr-toggle" id="toggle-lang">RU / EN</button>
+  <div class="instructions" id="instructions-box">
+    <div id="instr-en">
+    <div class="instr-title">How to use — step by step</div>
+    <ol class="instr-list">
+      <li>Open this file. You're on "Die 1" by default — this represents your first physical die.</li>
+      <li>Roll the die once. Look at the grid: column 1 has six cells stacked (rows 1-6). Click the cell matching the face that came up.</li>
+      <li>Roll again. Click in column 2, the row matching that result. Keep going in order — column 3, 4, 5... never skip or go back except to fix a mistake.</li>
+      <li>Watch the numbers along the top of the grid start to color themselves once you pass ~12 rolls. This is live feedback, not the final verdict — see the color section below.</li>
+      <li>Keep rolling until you reach 100 (the grid ends there). Need more room? Click "+50 rolls" to extend it — do this before you run out of columns, not after.</li>
+      <li>Finished a session (100 rolls, or however many you did today)? Click "Round +". This drops a visible marker in the grid at your current position. It does NOT split your data — the main χ² stat below always covers everything you've entered for this die, start to finish.</li>
+      <li>Continuing with the SAME physical die (whether right now or later)? Stay on the same tab (e.g. "Die 1"). If the grid runs out of columns, click "+50 rolls" first to make room, then keep clicking onward from where you left off. Do NOT press "+" (that creates a brand new, unrelated die).</li>
+      <li>Rolling a DIFFERENT physical die? Press "+" to open a new tab ("Die 2") and repeat steps 2-7 there, independently.</li>
+      <li>When a die's total (bottom stats panel) says "Normal, no bias" and you have 100+ rolls — that die is good to use. Click "Copy" to grab its raw sequence.</li>
+      <li>For the actual seed phrase: interleave sequences from your different (good) dice into one combined list by hand, then feed that into an offline BIP-39 dice-roll tool. This grid only checks fairness — it does not generate a seed.</li>
+      <li>The grid now enforces order automatically: the next column you need is highlighted in blue, and columns ahead of it are locked (dimmed, unclickable) until you fill it. If you try to skip ahead, a warning flashes. To fix a wrong entry, click the already-marked cell to clear it, then re-mark it correctly — you don't need to redo everything after it.</li>
+    </ol>
+
+    <div class="instr-title" style="margin-top:16px;">Why does a column go yellow/orange/red, then later turn green again?</div>
+    <p class="instr-p">
+      The color on each column number is not permanent — it's recalculated fresh every time, based on ALL rolls from roll #1 up to that column. It's a running snapshot, not a fixed label.
+    </p>
+    <p class="instr-p">
+      Early on, a short unlucky streak (say, face 6 landing five times in a row) can push the χ² for that stretch above the threshold — you'll see orange or red around there. This is normal noise on small samples, not proof the die is broken.
+    </p>
+    <p class="instr-p">
+      As you keep rolling past that point, later columns recalculate using the FULL history up to themselves — the unlucky streak gets diluted by more balanced rolls that came after it. The math self-corrects and the color often drops back to green. That's expected and good — it means the earlier spike was just variance, not a real bias.
+    </p>
+    <p class="instr-p">
+      If the color stays orange/red persistently as you approach 100+ rolls (not just a brief spike), that's the real signal — the die likely has a genuine physical bias.
+    </p>
+
+    <div class="instr-title" style="margin-top:16px;">Real example: why physical dice matter, not "picked" numbers</div>
+    <p class="instr-p">
+      The first row below was entered by a human trying to click "randomly" — not an actual physical die. Face 5 came up 68 times out of 300 (expected ~50), χ²=8.72. Still technically under the "Normal" threshold (11.07), but sitting in the yellow zone with a persistent lean — this is exactly the kind of subtle bias human-generated "randomness" produces. The second row is a genuine physical die, rolled for real.
+    </p>
+    <table class="example-table">
+      <tr><th></th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>n</th><th>χ²</th><th>Verdict</th></tr>
+      <tr class="ex-bad"><td>Borderline result — Human</td><td>52</td><td>47</td><td>43</td><td>45</td><td>68</td><td>45</td><td>300</td><td>8.72</td><td>Normal but leaning</td></tr>
+      <tr class="ex-good"><td>Clean result — Dice</td><td>53</td><td>46</td><td>46</td><td>49</td><td>43</td><td>63</td><td>300</td><td>5.20</td><td>Solid normal</td></tr>
+      <tr class="ex-bad2"><td>Biased die — Dice (bad)</td><td>58</td><td>61</td><td>33</td><td>52</td><td>50</td><td>46</td><td>300</td><td>9.88</td><td>Overall "normal" — but see below</td></tr>
+    </table>
+    <p class="instr-p">
+      That third row is a real physical die submitted by a user. Its overall χ²=9.88 across 300 rolls still reads "Normal, no bias" — but the per-round breakdown tells a different story: Round 1 χ²=8.40 (OK), <strong>Round 2 χ²=21.20 (BIAS)</strong>, Round 3 χ²=11.72 (borderline). Face 3 is badly underrepresented (33 vs expected 50) and it's concentrated in the middle round, not spread evenly. This is exactly why the round-by-round table matters — a big enough "good" stretch can mathematically dilute a real bad stretch into a passing aggregate number. <strong>Always check the individual round rows, not just the bottom-line verdict.</strong> This die should be retired.
+    </p>
+
+    <div class="instr-title" style="margin-top:16px;">Visual reference — what these actually look like</div>
+    <p class="instr-p">Illustrative color patterns below (not live data) showing the shape each case tends to take across the column header:</p>
+    <div class="demo-caption">Clean dice — steady green, no persistent patches</div>
+    <div class="demo-strip"><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span></div>
+    <div class="demo-caption">Human "random" typing — scattered yellow noise, occasional spike, no clean stretch</div>
+    <div class="demo-strip"><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-red"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span></div>
+    <div class="demo-caption">Genuinely biased die — starts clean, then a real cluster of orange/red that doesn't self-correct</div>
+    <div class="demo-strip"><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-red"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-red"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-red"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-red"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-red"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-red"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-red"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-red"></span></div>
+    <p class="instr-p">
+      Why not just type in "random-looking" numbers by hand instead of rolling? Because humans are demonstrably bad at generating randomness — well-documented in psychology research. People tend to under-use repeats (typing "3,3,3" feels "too patterned" so we avoid it), overuse alternation, and gravitate toward certain "nice-feeling" digits. A hand-typed sequence carries the typist's unconscious bias baked in — an attacker who knows this can narrow the guess space dramatically. A physical die has no psychology; each face is a real independent mechanical event. That's the entire point of this tool.
+    </p>
+    </div>
+
+    <div id="instr-ru" style="display:none;">
+    <div class="instr-title">Как пользоваться — по шагам</div>
+    <ol class="instr-list">
+      <li>Открыл файл. По умолчанию открыта вкладка "Die 1" — это твой первый физический кубик.</li>
+      <li>Кинул кубик один раз. Смотришь на грид: в столбце 1 шесть клеток друг под другом (строки 1-6). Кликаешь клетку той грани, что выпала.</li>
+      <li>Кинул ещё раз — кликаешь столбец 2, строку по результату. Идёшь строго по порядку — столбец 3, 4, 5... не пропускай и не возвращайся назад, кроме как исправить ошибку.</li>
+      <li>После ~12 бросков номера столбцов сверху начнут красится. Это живая подсказка по ходу, не финальный вердикт — объяснение цветов ниже.</li>
+      <li>Кидай до 100 (грид заканчивается там). Нужно больше — жми "+50 rolls" ДО того как закончатся столбцы, не после.</li>
+      <li>Закончил сессию (100 бросков или сколько успел за раз)? Жми "Round +". Ставит видимую метку-границу в гриде на этом месте. Данные НЕ разбивает — общий χ² внизу всегда считается по всем броскам этого кубика от начала до конца.</li>
+      <li>Продолжаешь ТЕМ ЖЕ физическим кубиком (хоть сейчас, хоть позже)? Остаёшься на той же вкладке (например "Die 1"). Если столбцы в гриде закончились — сначала жми "+50 rolls", чтобы освободить место, потом продолжай кликать дальше с того места где остановился. НЕ жми "+" (это создаёт новый, никак не связанный кубик).</li>
+      <li>Кидаешь ДРУГОЙ физический кубик? Жми "+", открывается новая вкладка ("Die 2"), повторяешь шаги 2-7 там же, независимо.</li>
+      <li>Когда итог по кубику (панель снизу) говорит "Normal, no bias" и у тебя 100+ бросков — кубик годен. Жми "Copy" чтобы забрать его сырую последовательность.</li>
+      <li>Для реальной seed-фразы: вручную чередуешь последовательности с разных (годных) кубиков в один общий список, потом скармливаешь его офлайн-инструменту (BIP-39 dice rolls). Этот грид только проверяет честность кубика — seed сам не генерирует.</li>
+      <li>Теперь грид сам следит за порядком: следующий нужный столбец подсвечен синим, столбцы впереди него заблокированы (затемнены, некликабельны) пока не заполнишь его. Попытка кликнуть вперёд — всплывёт предупреждение. Чтобы исправить ошибку — кликни уже отмеченную клетку, чтобы снять отметку, потом отметь заново правильно; переделывать всё, что после — не нужно.</li>
+    </ol>
+
+    <div class="instr-title" style="margin-top:16px;">Почему столбец загорается жёлтым/оранжевым/красным, а потом снова становится зелёным?</div>
+    <p class="instr-p">
+      Цвет номера столбца не постоянный — он пересчитывается заново каждый раз, на основе ВСЕХ бросков с первого до этого столбца включительно. Это живой снимок на момент времени, не фиксированная метка.
+    </p>
+    <p class="instr-p">
+      В начале короткая неудачная серия (например, грань 6 выпала пять раз подряд) может толкнуть χ² на этом отрезке выше порога — увидишь оранжевый или красный рядом. Это обычный шум на маленькой выборке, не доказательство что кубик плохой.
+    </p>
+    <p class="instr-p">
+      Когда кидаешь дальше, следующие столбцы пересчитываются уже по ПОЛНОЙ истории до себя — неудачная серия размывается более сбалансированными бросками, которые пришли после. Математика сама себя выправляет, и цвет часто возвращается в зелёный. Это нормально и хорошо — значит ранний всплеск был просто случайностью, а не реальным перекосом.
+    </p>
+    <p class="instr-p">
+      Если цвет упорно держится оранжевым/красным ближе к 100+ броскам (не короткий всплеск, а устойчиво) — вот это уже настоящий сигнал: у кубика, скорее всего, реальный физический перекос.
+    </p>
+
+    <div class="instr-title" style="margin-top:16px;">Реальный пример: почему важен физический кубик, а не "придуманные" числа</div>
+    <p class="instr-p">
+      Первая строка ниже — набрана человеком, пытавшимся кликать "случайно", не настоящий физический кубик. Грань 5 выпала 68 раз из 300 (ожидание ~50), χ²=8.72. Формально ещё ниже порога "норма" (11.07), но в жёлтой зоне с устойчивым перекосом — это ровно тот тип тонкого смещения, который даёт "случайность", сгенерированная человеком. Вторая строка — настоящий физический кубик, брошенный по-настоящему.
+    </p>
+    <table class="example-table">
+      <tr><th></th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>n</th><th>χ²</th><th>Вердикт</th></tr>
+      <tr class="ex-bad"><td>Погранично — Человек</td><td>52</td><td>47</td><td>43</td><td>45</td><td>68</td><td>45</td><td>300</td><td>8.72</td><td>Норма, но с перекосом</td></tr>
+      <tr class="ex-good"><td>Чисто — Кубик</td><td>53</td><td>46</td><td>46</td><td>49</td><td>43</td><td>63</td><td>300</td><td>5.20</td><td>Уверенная норма</td></tr>
+      <tr class="ex-bad2"><td>Перекошен — Кубик (плохо)</td><td>58</td><td>61</td><td>33</td><td>52</td><td>50</td><td>46</td><td>300</td><td>9.88</td><td>Формально "норма" — но смотри ниже</td></tr>
+    </table>
+    <p class="instr-p">
+      Третья строка — настоящий физический кубик, реально присланный пользователем. Общий χ²=9.88 на 300 бросках всё ещё читается как "Normal, no bias" — но разбивка по раундам рассказывает другую историю: Round 1 χ²=8.40 (OK), <strong>Round 2 χ²=21.20 (BIAS)</strong>, Round 3 χ²=11.72 (погранично). Грань 3 сильно занижена (33 вместо ожидаемых 50), и это сконцентрировано именно в среднем раунде, а не размазано равномерно. Вот почему важна таблица по раундам — достаточно большой "хороший" отрезок математически размывает реально плохой отрезок до проходного агрегата. <strong>Всегда смотри строки по отдельным раундам, а не только итоговый вердикт внизу.</strong> Этот кубик стоит вывести из использования.
+    </p>
+
+    <div class="instr-title" style="margin-top:16px;">Визуальный ориентир — как это выглядит на самом деле</div>
+    <p class="instr-p">Иллюстративные цветовые паттерны ниже (не живые данные) — форма, которую обычно принимает каждый случай в шапке столбцов:</p>
+    <div class="demo-caption">Чистый кубик — устойчивый зелёный, без стойких пятен</div>
+    <div class="demo-strip"><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span></div>
+    <div class="demo-caption">Человек печатает "случайно" — рассеянный жёлтый шум, редкий всплеск, нет чистого отрезка</div>
+    <div class="demo-strip"><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-red"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span></div>
+    <div class="demo-caption">Реально перекошенный кубик — начинается чисто, потом настоящий кластер оранжевого/красного, который сам себя не выправляет</div>
+    <div class="demo-strip"><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-green"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-yellow"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-red"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-red"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-red"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-red"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-red"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-red"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-red"></span><span class="demo-cell demo-orange"></span><span class="demo-cell demo-red"></span></div>
+    <p class="instr-p">
+      Почему нельзя просто вручную напечатать "случайные на вид" цифры вместо броска? Потому что люди объективно плохо генерируют случайность — это хорошо задокументировано в психологических исследованиях. Люди недоиспользуют повторы (напечатать "3,3,3" кажется "слишком закономерным", и мы этого избегаем), переиспользуют чередование, тяготеют к определённым "приятным" цифрам. В вручную набранной последовательности зашит бессознательный перекос того, кто печатал — атакующий, знающий об этом, может резко сузить пространство перебора. У физического кубика психологии нет; каждая грань — реальное независимое механическое событие. В этом весь смысл инструмента.
+    </p>
+    </div>
+  </div>
+
+  <div class="die-select" id="die-tabs"></div>
+
+  <div id="grid-blocks"></div>
+
+  <div class="legend">
+    <span><i style="background:rgba(79,214,140,.7)"></i>normal</span>
+    <span><i style="background:rgba(224,214,80,.7)"></i>close to threshold</span>
+    <span><i style="background:rgba(232,150,60,.7)"></i>borderline</span>
+    <span><i style="background:rgba(232,87,75,.7)"></i>biased</span>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="stats rounds-table" id="rounds-stats"></div>
+
+  <div class="seq-label">Sequence (for this die)</div>
+  <div class="seq-box" id="seq-out">—</div>
+
+  <div class="controls">
+    <button class="action" id="add-die">+ die</button>
+    <button class="action" id="add-cols">+50 rolls</button>
+    <button class="action" id="mark-round">Round +</button>
+    <button class="action" id="copy-seq">Copy</button>
+    <button class="action" id="clear-die">Clear</button>
+  </div>
+
+  <div class="footer-note">
+    χ² critical (5 df, 95%) = 11.07. Below is normal.<br>
+    For the final seed phrase, rolls from different dice should be interleaved into one sequence manually — this table checks each die separately.<br>
+    "Round +" marks a session boundary without splitting the sequence — combined χ² still counts all rolls together; the round table below shows each session's own stats.
+  </div>
+</div>
+
+<script>
+let dice = {}; // id -> { cols: N, marks: {colIdx: face}, rounds: [lastColOfRound1, lastColOfRound2, ...] }
+let currentDie = 1;
+let dieCount = 1;
+dice[1] = { cols: 100, marks: {}, rounds: [] };
+
+const gridBlocksEl = document.getElementById('grid-blocks');
+const tabsEl = document.getElementById('die-tabs');
+const statsEl = document.getElementById('stats');
+const seqEl = document.getElementById('seq-out');
+
+function renderTabs(){
+  tabsEl.innerHTML = '';
+  Object.keys(dice).forEach(id=>{
+    const tab = document.createElement('div');
+    tab.className = 'die-tab' + (id==currentDie ? ' active':'');
+    tab.textContent = 'Die ' + id;
+    tab.onclick = ()=>{ currentDie = id; renderAll(); };
+    tabsEl.appendChild(tab);
+  });
+  const addTab = document.createElement('div');
+  addTab.className = 'die-tab add-die-tab';
+  addTab.textContent = '+';
+  addTab.onclick = ()=>{
+    dieCount++;
+    dice[dieCount] = { cols: 100, marks: {}, rounds: [] };
+    currentDie = dieCount;
+    renderAll();
+  };
+  tabsEl.appendChild(addTab);
+}
+
+function chiSquareRaw(counts){
+  const total = counts.reduce((a,b)=>a+b,0);
+  if(total === 0) return 0;
+  const expected = total/6;
+  return counts.reduce((sum,c)=> sum + Math.pow(c-expected,2)/expected, 0);
+}
+
+function getBand(chi2, total){
+  if(total < 12) return ''; // too few rolls to judge
+  if(chi2 <= 6) return 'band-green';
+  if(chi2 <= 11.07) return 'band-yellow';
+  if(chi2 <= 15) return 'band-orange';
+  return 'band-red';
+}
+
+function getNextExpectedCol(d){
+  for(let c=1; c<=d.cols; c++){
+    if(!d.marks[c]) return c;
+  }
+  return d.cols + 1; // grid full
+}
+
+function renderGrid(){
+  const d = dice[currentDie];
+  const nextExpected = getNextExpectedCol(d);
+  const isRu = document.getElementById('instr-ru') && document.getElementById('instr-ru').style.display !== 'none';
+
+  // build segments from round boundaries: [1..r1], [r1+1..r2], ..., [rN+1..d.cols]
+  const bounds = [0, ...d.rounds];
+  const segments = [];
+  for(let i=0; i<bounds.length; i++){
+    const start = bounds[i]+1;
+    const end = (i+1 < bounds.length) ? bounds[i+1] : d.cols;
+    if(start > d.cols) continue;
+    const isCurrent = (i === bounds.length-1) && (i >= d.rounds.length);
+    const label = isCurrent
+      ? (isRu ? `Раунд ${i+1} (в процессе)` : `Round ${i+1} (in progress)`)
+      : (isRu ? `Раунд ${i+1}` : `Round ${i+1}`);
+    segments.push({start, end, label, isCurrent});
+  }
+  if(segments.length === 0){
+    segments.push({start:1, end:d.cols, label: isRu?'Раунд 1 (в процессе)':'Round 1 (in progress)', isCurrent:true});
+  }
+
+  const running = [0,0,0,0,0,0];
+  // precompute running counts up to segment start (for cumulative chi2 across full history)
+  let container = document.getElementById('grid-blocks');
+  container.innerHTML = '';
+
+  segments.forEach(seg=>{
+    const blockDiv = document.createElement('div');
+    blockDiv.className = 'round-block';
+    const labelDiv = document.createElement('div');
+    labelDiv.className = 'round-block-label' + (seg.isCurrent ? ' current' : '');
+    labelDiv.textContent = seg.label;
+    blockDiv.appendChild(labelDiv);
+
+    const scrollDiv = document.createElement('div');
+    scrollDiv.className = 'grid-scroll';
+    scrollDiv.dataset.segStart = seg.start;
+
+    let html = '<table><tr><th></th>';
+    for(let c=seg.start; c<=seg.end; c++){
+      if(d.marks[c]) running[d.marks[c]-1]++;
+      const total = running.reduce((a,b)=>a+b,0);
+      const chi2 = chiSquareRaw(running);
+      const band = getBand(chi2, total);
+      const next = (c === nextExpected) ? ' next-expected' : '';
+      html += `<td class="col-idx ${band}${next}" title="χ²=${chi2.toFixed(1)} n=${total}">${c}</td>`;
+    }
+    html += '</tr>';
+    for(let face=1; face<=6; face++){
+      html += `<tr><th>${face}</th>`;
+      for(let c=seg.start; c<=seg.end; c++){
+        const marked = d.marks[c] === face;
+        const next = (c === nextExpected) ? ' next-expected' : '';
+        const locked = (c > nextExpected) ? ' locked' : '';
+        html += `<td class="cell${marked?' marked':''}${next}${locked}" data-col="${c}" data-face="${face}">${marked?'●':''}</td>`;
+      }
+      html += '</tr>';
+    }
+    html += '</table>';
+    scrollDiv.innerHTML = html;
+    blockDiv.appendChild(scrollDiv);
+    container.appendChild(blockDiv);
+  });
+
+  container.querySelectorAll('.cell').forEach(cell=>{
+    cell.addEventListener('click', ()=>{
+      const col = parseInt(cell.dataset.col);
+      const face = parseInt(cell.dataset.face);
+      const curNext = getNextExpectedCol(d);
+      if(d.marks[col] === face){
+        delete d.marks[col];
+        renderAll();
+        return;
+      }
+      if(col > curNext){
+        showBlockedMsg(`Skip blocked — mark column ${curNext} first.`, `Пропуск запрещён — сначала отметь столбец ${curNext}.`);
+        return;
+      }
+      d.marks[col] = face;
+      renderAll();
+    });
+  });
+
+  // auto-scroll the block containing next-expected into view
+  const targetCell = container.querySelector('.col-idx.next-expected');
+  if(targetCell && targetCell.scrollIntoView){
+    targetCell.scrollIntoView({inline:'center', block:'nearest', behavior:'instant'});
+  }
+}
+
+function showBlockedMsg(en, ru){
+  const box = document.getElementById('blocked-msg');
+  if(!box) return;
+  const showingRu = document.getElementById('instr-ru').style.display !== 'none';
+  box.textContent = showingRu ? ru : en;
+  box.style.opacity = '1';
+  clearTimeout(window._blockedTimer);
+  window._blockedTimer = setTimeout(()=>{ box.style.opacity = '0'; }, 1800);
+}
+
+function chiSquare(counts){
+  const total = counts.reduce((a,b)=>a+b,0);
+  if(total === 0) return {chi2:0, total:0, expected:0};
+  const expected = total/6;
+  const chi2 = counts.reduce((sum,c)=> sum + Math.pow(c-expected,2)/expected, 0);
+  return {chi2, total, expected};
+}
+
+function renderStats(){
+  const d = dice[currentDie];
+  const counts = [0,0,0,0,0,0];
+  const seq = [];
+  for(let c=1; c<=d.cols; c++){
+    if(d.marks[c]){
+      counts[d.marks[c]-1]++;
+      seq.push(d.marks[c]);
+    }
+  }
+  const total = counts.reduce((a,b)=>a+b,0);
+  const {chi2, expected} = chiSquare(counts);
+
+  let rows = '';
+  for(let f=1; f<=6; f++){
+    rows += `<div class="stat-row"><span class="stat-label">Face ${f}</span><span>${counts[f-1]}</span></div>`;
+  }
+  rows += `<div class="stat-row"><span class="stat-label">Total rolls</span><span>${total}</span></div>`;
+  rows += `<div class="stat-row"><span class="stat-label">Expected/face</span><span>${total?expected.toFixed(1):'—'}</span></div>`;
+  rows += `<div class="stat-row"><span class="stat-label">χ²</span><span>${total?chi2.toFixed(2):'—'}</span></div>`;
+
+  let statusClass, statusText;
+  if(total === 0){ statusClass='status-empty'; statusText='No data'; }
+  else if(chi2 <= 11.07){ statusClass='status-good'; statusText = total<60?'Normal, but few rolls — add more':'Normal, no bias'; }
+  else if(chi2 <= 15){ statusClass='status-warn'; statusText='Borderline'; }
+  else { statusClass='status-bad'; statusText='Significant bias'; }
+
+  statsEl.innerHTML = rows + `<div class="status-line ${statusClass}">${statusText}</div>`;
+  seqEl.textContent = seq.length ? seq.join(', ') : '—';
+}
+
+function renderRounds(){
+  const d = dice[currentDie];
+  const roundsEl = document.getElementById('rounds-stats');
+  if(d.rounds.length === 0){
+    roundsEl.innerHTML = `<div class="stat-row"><span class="stat-label">Rounds</span><span>none marked yet — click "Round +" after each session</span></div>`;
+    return;
+  }
+  const bounds = [0, ...d.rounds];
+  let html = '';
+  for(let i=0; i<bounds.length; i++){
+    const start = bounds[i]+1;
+    const end = (i+1 < bounds.length) ? bounds[i+1] : d.cols;
+    // if this is the last defined round, cap at last actual mark, not full col range
+    const counts = [0,0,0,0,0,0];
+    let n = 0;
+    for(let c=start; c<=end; c++){
+      if(d.marks[c]){ counts[d.marks[c]-1]++; n++; }
+    }
+    if(n === 0 && i === bounds.length-1) continue;
+    const {chi2} = chiSquare(counts);
+    const status = n===0 ? '—' : (chi2<=11.07?'OK':(chi2<=15?'borderline':'BIAS'));
+    html += `<div class="stat-row"><span class="stat-label">Round ${i+1} (rolls ${start}-${end}, n=${n})</span><span>χ²=${n?chi2.toFixed(2):'—'} ${status}</span></div>`;
+  }
+  // trailing unmarked round (in-progress, after last marker)
+  const lastBound = d.rounds[d.rounds.length-1];
+  const trailingCounts = [0,0,0,0,0,0];
+  let trailingN = 0;
+  for(let c=lastBound+1; c<=d.cols; c++){
+    if(d.marks[c]){ trailingCounts[d.marks[c]-1]++; trailingN++; }
+  }
+  if(trailingN > 0){
+    const {chi2} = chiSquare(trailingCounts);
+    const status = chi2<=11.07?'OK':(chi2<=15?'borderline':'BIAS');
+    html += `<div class="stat-row"><span class="stat-label">In progress (rolls ${lastBound+1}-${d.cols}, n=${trailingN})</span><span>χ²=${chi2.toFixed(2)} ${status}</span></div>`;
+  }
+  roundsEl.innerHTML = html;
+}
+
+function renderAll(){
+  renderTabs();
+  renderGrid();
+  renderStats();
+  renderRounds();
+}
+
+document.getElementById('add-die').addEventListener('click', ()=>{
+  dieCount++;
+  dice[dieCount] = { cols: 100, marks: {}, rounds: [] };
+  currentDie = dieCount;
+  renderAll();
+});
+document.getElementById('add-cols').addEventListener('click', ()=>{
+  dice[currentDie].cols += 50;
+  renderAll();
+});
+document.getElementById('mark-round').addEventListener('click', ()=>{
+  const d = dice[currentDie];
+  const markedCols = Object.keys(d.marks).map(Number);
+  if(markedCols.length === 0) return;
+  const lastMarked = Math.max(...markedCols);
+  if(d.rounds.includes(lastMarked)) return; // avoid duplicate marker at same spot
+  d.rounds.push(lastMarked);
+  renderAll();
+});
+document.getElementById('clear-die').addEventListener('click', ()=>{
+  dice[currentDie].marks = {};
+  dice[currentDie].rounds = [];
+  renderAll();
+});
+document.getElementById('copy-seq').addEventListener('click', ()=>{
+  const d = dice[currentDie];
+  const seq = [];
+  for(let c=1; c<=d.cols; c++) if(d.marks[c]) seq.push(d.marks[c]);
+  navigator.clipboard.writeText(seq.join(',')).then(()=>{
+    const btn = document.getElementById('copy-seq');
+    const orig = btn.textContent;
+    btn.textContent = 'Copied';
+    setTimeout(()=>btn.textContent = orig, 1200);
+  });
+});
+
+renderAll();
+
+document.getElementById('toggle-instr').addEventListener('click', ()=>{
+  const box = document.getElementById('instructions-box');
+  const btn = document.getElementById('toggle-instr');
+  box.classList.toggle('collapsed');
+  btn.textContent = box.classList.contains('collapsed') ? 'Show instructions' : 'Hide instructions';
+});
+
+document.getElementById('toggle-lang').addEventListener('click', ()=>{
+  const en = document.getElementById('instr-en');
+  const ru = document.getElementById('instr-ru');
+  const showingEn = en.style.display !== 'none';
+  en.style.display = showingEn ? 'none' : 'block';
+  ru.style.display = showingEn ? 'block' : 'none';
+});
+
+// default to Russian on load
+document.getElementById('instr-en').style.display = 'none';
+document.getElementById('instr-ru').style.display = 'block';
+</script>
+</body>
+</html>
